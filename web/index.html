@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plant VS Zombies</title>
+<style>
+  :root {
+    --bg: #1a2b12;              /* fond du body ET de la hotbar */
+    --bar-h: 42px;
+    --cream: #f6efd2;
+    --sun: #f4c542;
+    --leaf: #8fd14f;
+    --coral: #ff6b5e;
+    --soft: rgba(255, 244, 200, .07);
+    --soft-line: rgba(255, 244, 200, .10);
+  }
+  html, body { height:100%; }
+  body { text-align:center; font-family:"Trebuchet MS",Verdana,sans-serif; background:var(--bg); color:#fff; margin:0; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; overflow:hidden; }
+
+  /* ---------- Hotbar ---------- */
+  #titlebar {
+    flex:none; width:100%; height:var(--bar-h); box-sizing:border-box;
+    display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+    padding:0 10px; background:var(--bg);
+    border-bottom:1px solid var(--soft-line);
+    user-select:none; -webkit-user-select:none; cursor:default;
+  }
+  .tb-left, .tb-right { display:flex; align-items:center; gap:8px; height:100%; }
+  .tb-left  { justify-self:start; }
+  .tb-right { justify-self:end; }
+  .tb-title {
+    justify-self:center; pointer-events:none;
+    font-size:14px; font-weight:700; letter-spacing:.05em; color:var(--cream);
+    text-shadow:0 1px 0 rgba(0,0,0,.35); white-space:nowrap;
+    max-width:50vw; overflow:hidden; text-overflow:ellipsis;
+  }
+  .tb-btn {
+    width:30px; height:30px; padding:0; border-radius:50%;
+    display:inline-flex; align-items:center; justify-content:center;
+    color:var(--cream); background:var(--soft); border:1px solid var(--soft-line);
+    cursor:pointer; outline:none;
+    transition:transform .16s ease, background .16s ease, color .16s ease, box-shadow .16s ease, border-color .16s ease;
+  }
+  .tb-btn svg { width:15px; height:15px; display:block; pointer-events:none; transition:transform .35s ease; }
+  .tb-btn:hover { transform:translateY(-1px) scale(1.07); border-color:transparent; }
+  .tb-btn:active { transform:scale(.93); }
+  .tb-btn:focus-visible { box-shadow:0 0 0 2px var(--sun); }
+
+  #btnRefresh:hover { background:var(--leaf); color:#18260f; box-shadow:0 3px 12px rgba(143,209,79,.45); }
+  #btnRefresh:hover svg { transform:rotate(180deg); }
+  #btnMute:hover    { background:var(--sun);  color:#2b2008; box-shadow:0 3px 12px rgba(244,197,66,.45); }
+  #btnMute.is-muted { color:var(--coral); }
+  #btnMute.is-muted:hover { color:#2b2008; }
+  #btnMin:hover     { background:var(--sun);  color:#2b2008; box-shadow:0 3px 12px rgba(244,197,66,.45); }
+  #btnMax:hover     { background:var(--leaf); color:#18260f; box-shadow:0 3px 12px rgba(143,209,79,.45); }
+  #btnClose:hover   { background:var(--coral); color:#fff;    box-shadow:0 3px 12px rgba(255,107,94,.5); }
+
+  /* ---------- Jeu ---------- */
+  #pvzWrap { position:relative; width:min(98vw, calc((100vh - var(--bar-h) - 16px) * 800 / 600)); width:min(98vw, calc((100dvh - var(--bar-h) - 16px) * 800 / 600)); margin:8px auto; user-select:none; -webkit-user-select:none; }
+  #pvzStage { position:relative; width:100%; aspect-ratio:800/600; }
+  #pvzCanvas { position:absolute; inset:0; width:100%; height:100%; display:block; border-radius:8px; box-shadow:0 6px 30px #000; background:#222; }
+  #pvzCanvas:focus { outline:none; }
+  html:fullscreen { background:#000; }
+  html:fullscreen body { justify-content:center; background:#000; min-height:100vh; min-height:100dvh; }
+  html:fullscreen #titlebar { display:none; }
+  html:fullscreen #pvzWrap { width:min(100vw, calc(100vh * 800 / 600)); width:min(100vw, calc(100dvh * 800 / 600)); margin:0; }
+  html:fullscreen #pvzStage { border-radius:0; }
+  html:fullscreen #pvzCanvas { border-radius:0; box-shadow:none; }
+</style>
+</head>
+<body>
+
+<header id="titlebar" data-tauri-drag-region>
+  <div class="tb-left" data-tauri-drag-region>
+    <button class="tb-btn" id="btnMute" title="Son" aria-label="Couper / activer le son"></button>
+    <button class="tb-btn" id="btnRefresh" title="Actualiser" aria-label="Actualiser">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7"/>
+        <polyline points="20 4 20 11 13 11"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="tb-title" id="appTitle">Plant VS Zombies</div>
+
+  <div class="tb-right" data-tauri-drag-region>
+    <button class="tb-btn" id="btnMin" title="Réduire" aria-label="Réduire">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <line x1="6" y1="12" x2="18" y2="12"/>
+      </svg>
+    </button>
+    <button class="tb-btn" id="btnMax" title="Agrandir" aria-label="Agrandir"></button>
+    <button class="tb-btn" id="btnClose" title="Fermer" aria-label="Fermer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+        <line x1="7" y1="7" x2="17" y2="17"/>
+        <line x1="17" y1="7" x2="7" y2="17"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<div id="pvzWrap">
+  <div id="pvzStage"><canvas id="pvzCanvas" width="800" height="600" tabindex="0"></canvas></div>
+</div>
+
+<script>
+(() => {
+  /* ---------- Son : mute global via un gain maitre sur chaque AudioContext ---------- */
+  const MUTE_KEY = 'pvz-muted';
+  let muted = false;
+  try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (_) {}
+
+  const masters = new Set();
+  const proto = window.BaseAudioContext && window.BaseAudioContext.prototype;
+  const destDesc = proto && Object.getOwnPropertyDescriptor(proto, 'destination');
+  if (destDesc && destDesc.get) {
+    const byCtx = new WeakMap();
+    Object.defineProperty(proto, 'destination', {
+      configurable: true,
+      get() {
+        let m = byCtx.get(this);
+        if (!m) {
+          m = this.createGain();
+          m.gain.value = muted ? 0 : 1;
+          m.connect(destDesc.get.call(this));
+          byCtx.set(this, m);
+          masters.add(m);
+        }
+        return m;
+      }
+    });
+  }
+
+  const ICON_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/>
+      <path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`;
+  const ICON_MUTE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/>
+      <line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`;
+  const ICON_MAX = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="13" height="13" rx="3"/></svg>`;
+  const ICON_RESTORE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M8.5 8.5V7a2.5 2.5 0 0 1 2.5-2.5H17A2.5 2.5 0 0 1 19.5 7v6a2.5 2.5 0 0 1-2.5 2.5h-1.5"/></svg>`;
+
+  const btnMute = document.getElementById('btnMute');
+  const btnRefresh = document.getElementById('btnRefresh');
+  const btnMin = document.getElementById('btnMin');
+  const btnMax = document.getElementById('btnMax');
+  const btnClose = document.getElementById('btnClose');
+  const appTitle = document.getElementById('appTitle');
+
+  function renderMute() {
+    btnMute.innerHTML = muted ? ICON_MUTE : ICON_ON;
+    btnMute.classList.toggle('is-muted', muted);
+    btnMute.title = muted ? 'Activer le son' : 'Couper le son';
+  }
+  function setMuted(v) {
+    muted = v;
+    masters.forEach(g => { g.gain.value = muted ? 0 : 1; });
+    try { localStorage.setItem(MUTE_KEY, muted ? '1' : '0'); } catch (_) {}
+    renderMute();
+  }
+  renderMute();
+  btnMute.addEventListener('click', () => setMuted(!muted));
+  btnRefresh.addEventListener('click', () => location.reload());
+
+  /* ---------- Fenetre (API Tauri) ---------- */
+  const tauriWin = window.__TAURI__ && window.__TAURI__.window;
+  if (!tauriWin) {                      // ouvert dans un navigateur classique
+    btnMin.hidden = btnMax.hidden = btnClose.hidden = true;
+    return;
+  }
+  const win = tauriWin.getCurrentWindow();
+
+  // Le titre vient de la config Tauri : il est toujours centre, quel que soit le nom
+  win.title().then(t => { appTitle.textContent = t; document.title = t; }).catch(() => {});
+
+  async function renderMax() {
+    let isMax = false;
+    try { isMax = await win.isMaximized(); } catch (_) {}
+    btnMax.innerHTML = isMax ? ICON_RESTORE : ICON_MAX;
+    btnMax.title = isMax ? 'Restaurer' : 'Agrandir';
+  }
+  renderMax();
+  win.onResized(renderMax);
+
+  btnMin.addEventListener('click', () => win.minimize());
+  btnMax.addEventListener('click', () => win.toggleMaximize());
+  btnClose.addEventListener('click', () => win.close());
+
+  // Pas de menu contextuel du navigateur dans l'app
+  document.addEventListener('contextmenu', e => e.preventDefault());
+})();
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+
+# Hors build : ancien code Electron et sources du decodeur natif
+_electron-old/
+xldecoder/
